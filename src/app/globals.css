@@ -1,0 +1,62 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  --bg: #0a0e17;
+  --teal: #5eead4;
+  --teal-strong: #2dd4bf;
+  --purple: #a855f7;
+  --pink: #ec4899;
+}
+
+html {
+  scroll-behavior: smooth;
+}
+
+body {
+  background-color: var(--bg);
+  color: #f8fafc;
+  overflow-x: hidden;
+}
+
+@keyframes pulseDot {
+  0%, 100% {
+    transform: scale(1);
+    opacity: 1;
+  }
+  50% {
+    transform: scale(1.35);
+    opacity: 0.65;
+  }
+}
+
+@keyframes bounceDown {
+  0%, 100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(4px);
+  }
+}
+
+@keyframes mascotBreath {
+  0%, 100% {
+    transform: translateX(-50%) translateY(0px) rotate(0deg);
+  }
+  50% {
+    transform: translateX(-50%) translateY(-5px) rotate(0.8deg);
+  }
+}
+
+.animate-pulse-dot {
+  animation: pulseDot 1.8s infinite;
+}
+
+.animate-bounce-down {
+  animation: bounceDown 1.4s infinite;
+}
+
+.animate-mascot-breath {
+  animation: mascotBreath 3.2s ease-in-out infinite;
+}
