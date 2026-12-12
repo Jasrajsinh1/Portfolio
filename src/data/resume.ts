@@ -36,8 +36,8 @@ export const PROFILE = {
   phone: '+91 9106071429',
   location: 'Gandhinagar, Gujarat, India',
   timezone: 'IST',
-  linkedin: 'https://linkedin.com/',
-  github: 'https://github.com/',
+  linkedin: 'https://www.linkedin.com/in/jasrajsinh-jethwa-64769a269',
+  github: 'https://github.com/Jasrajsinh1',
   educationSummary:
     'B.E. in Information Technology · GEC Modasa (2020–2024) · CGPA 7.98/10',
 };
