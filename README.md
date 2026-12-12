@@ -26,8 +26,3 @@ npm run dev
 ```
 
 Open `http://localhost:3000`.
-
-## Before Pushing / Deploying
-1. Update your `linkedin` and `github` URLs inside `src/data/resume.ts`.
-2. (Optional) Swap in any custom rigged `.glb` at `public/models/mascot.glb` or update `public/models/mascot-manifest.json`.
-3. Push to GitHub and import into [Vercel](https://vercel.com/) for zero-config deployment.
