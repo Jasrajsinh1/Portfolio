@@ -1,9 +1,10 @@
 'use client';
 
-import { PointerEvent, useRef, useState } from 'react';
+import { PointerEvent, useCallback, useEffect, useRef, useState } from 'react';
 import { PROJECTS } from '@/data/resume';
 
 const SWIPE_THRESHOLD_PX = 50;
+const WHEEL_TRIGGER_PX = 55;
 
 export default function ProjectsShowcase() {
   const [currentSlide, setCurrentSlide] = useState(0);
@@ -11,13 +12,27 @@ export default function ProjectsShowcase() {
   const [dragOffset, setDragOffset] = useState(0);
   const [isDragging, setIsDragging] = useState(false);
 
+  const carouselRef = useRef<HTMLDivElement>(null);
   const startXRef = useRef<number | null>(null);
   const startYRef = useRef<number | null>(null);
   const activePointerIdRef = useRef<number | null>(null);
 
-  const prev = () =>
-    setCurrentSlide((c) => (c - 1 + PROJECTS.length) % PROJECTS.length);
-  const next = () => setCurrentSlide((c) => (c + 1) % PROJECTS.length);
+  // Trackpad 2-finger wheel swipe refs
+  const wheelAccumRef = useRef(0);
+  const wheelLockedRef = useRef(false);
+  const wheelLastTriggerRef = useRef(0);
+  const wheelLastDirRef = useRef(0);
+  const wheelMinDecayRef = useRef(Infinity);
+  const wheelIdleTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  const prev = useCallback(
+    () => setCurrentSlide((c) => (c - 1 + PROJECTS.length) % PROJECTS.length),
+    []
+  );
+  const next = useCallback(
+    () => setCurrentSlide((c) => (c + 1) % PROJECTS.length),
+    []
+  );
 
   const resetDrag = () => {
     startXRef.current = null;
@@ -26,6 +41,83 @@ export default function ProjectsShowcase() {
     setIsDragging(false);
     setDragOffset(0);
   };
+
+  // Native non-passive wheel listener for laptop 2-finger horizontal trackpad swipes
+  useEffect(() => {
+    const el = carouselRef.current;
+    if (!el || isGridMode) return;
+
+    const unlockWheel = () => {
+      wheelAccumRef.current = 0;
+      wheelLockedRef.current = false;
+      wheelMinDecayRef.current = Infinity;
+      setDragOffset(0);
+    };
+
+    const onWheel = (e: WheelEvent) => {
+      // Ignore vertical page scrolling
+      if (Math.abs(e.deltaX) <= Math.abs(e.deltaY) || Math.abs(e.deltaX) < 2) {
+        return;
+      }
+
+      // Prevent browser horizontal back/forward navigation while swiping inside carousel
+      e.preventDefault();
+
+      const now = performance.now();
+      const absDx = Math.abs(e.deltaX);
+      const dir = Math.sign(e.deltaX);
+
+      if (wheelIdleTimerRef.current) clearTimeout(wheelIdleTimerRef.current);
+      wheelIdleTimerRef.current = setTimeout(unlockWheel, 115);
+
+      if (wheelLockedRef.current) {
+        const elapsed = now - wheelLastTriggerRef.current;
+        wheelMinDecayRef.current = Math.min(wheelMinDecayRef.current, absDx);
+
+        const reversed =
+          elapsed >= 120 && dir !== wheelLastDirRef.current && absDx >= 8;
+        const freshFlickSpike =
+          elapsed >= 220 &&
+          absDx >= wheelMinDecayRef.current * 1.55 + 6 &&
+          absDx >= 10;
+        const strongAfterCooldown = elapsed >= 360 && absDx >= 12;
+
+        if (!reversed && !freshFlickSpike && !strongAfterCooldown) {
+          return;
+        }
+        wheelLockedRef.current = false;
+        wheelAccumRef.current = 0;
+      }
+
+      wheelAccumRef.current += e.deltaX;
+      const clampedPreview = Math.max(-95, Math.min(95, -wheelAccumRef.current * 0.6));
+      setDragOffset(clampedPreview);
+
+      if (wheelAccumRef.current >= WHEEL_TRIGGER_PX) {
+        wheelLockedRef.current = true;
+        wheelLastTriggerRef.current = now;
+        wheelLastDirRef.current = 1;
+        wheelMinDecayRef.current = absDx;
+        wheelAccumRef.current = 0;
+        setDragOffset(0);
+        next();
+      } else if (wheelAccumRef.current <= -WHEEL_TRIGGER_PX) {
+        wheelLockedRef.current = true;
+        wheelLastTriggerRef.current = now;
+        wheelLastDirRef.current = -1;
+        wheelMinDecayRef.current = absDx;
+        wheelAccumRef.current = 0;
+        setDragOffset(0);
+        prev();
+      }
+    };
+
+    el.addEventListener('wheel', onWheel, { passive: false });
+    return () => {
+      el.removeEventListener('wheel', onWheel);
+      if (wheelIdleTimerRef.current) clearTimeout(wheelIdleTimerRef.current);
+    };
+  }, [isGridMode, next, prev]);
 
   const handlePointerDown = (e: PointerEvent<HTMLDivElement>) => {
     if (isGridMode) return;
@@ -43,7 +135,6 @@ export default function ProjectsShowcase() {
     }
     const dx = e.clientX - startXRef.current;
     const dy = e.clientY - startYRef.current;
-    // Allow normal vertical page scrolling if the gesture is mostly vertical
     if (Math.abs(dy) > Math.abs(dx) && Math.abs(dx) < 14) {
       return;
     }
@@ -120,6 +211,7 @@ export default function ProjectsShowcase() {
       </div>
 
       <div
+        ref={carouselRef}
         onPointerDown={handlePointerDown}
         onPointerMove={handlePointerMove}
         onPointerUp={finishSwipe}
@@ -131,57 +223,65 @@ export default function ProjectsShowcase() {
         }}
         tabIndex={isGridMode ? undefined : 0}
         aria-roledescription={isGridMode ? undefined : 'carousel'}
-        className={`grid gap-5 outline-none ${
+        className={`outline-none ${
           isGridMode
-            ? 'grid-cols-1 md:grid-cols-2'
-            : 'grid-cols-1 touch-pan-y select-none cursor-grab active:cursor-grabbing'
+            ? ''
+            : 'min-h-[340px] touch-pan-y overscroll-x-contain select-none cursor-grab active:cursor-grabbing'
         }`}
-        style={
-          !isGridMode
-            ? {
-                transform: `translateX(${dragOffset}px)`,
-                transition: isDragging ? 'none' : 'transform 220ms cubic-bezier(0.22, 1, 0.36, 1)',
-              }
-            : undefined
-        }
       >
-        {PROJECTS.map((project, idx) => {
-          if (!isGridMode && idx !== currentSlide) return null;
-          return (
-            <article
-              key={project.id}
-              className="flex flex-col justify-between gap-4 rounded-2xl border border-white/10 bg-[#0f1624]/80 p-7 backdrop-blur-md transition-all hover:-translate-y-0.5 hover:border-mint/40"
-            >
-              <div>
-                <div className="mb-1.5 font-mono text-xs uppercase tracking-[0.12em] text-mint">
-                  {project.domain}
+        <div
+          className={`grid gap-5 ${
+            isGridMode ? 'grid-cols-1 md:grid-cols-2' : 'grid-cols-1'
+          }`}
+          style={
+            !isGridMode
+              ? {
+                  transform: `translateX(${dragOffset}px)`,
+                  transition: isDragging
+                    ? 'none'
+                    : 'transform 220ms cubic-bezier(0.22, 1, 0.36, 1)',
+                }
+              : undefined
+          }
+        >
+          {PROJECTS.map((project, idx) => {
+            if (!isGridMode && idx !== currentSlide) return null;
+            return (
+              <article
+                key={project.id}
+                className="flex flex-col justify-between gap-4 rounded-2xl border border-white/10 bg-[#0f1624]/80 p-7 backdrop-blur-md transition-all hover:-translate-y-0.5 hover:border-mint/40"
+              >
+                <div>
+                  <div className="mb-1.5 font-mono text-xs uppercase tracking-[0.12em] text-mint">
+                    {project.domain}
+                  </div>
+                  <h3 className="mb-3 font-display text-2xl font-bold text-slate-50">
+                    {project.title}
+                  </h3>
+                  <div className="mb-3.5 rounded-xl border border-mint/25 bg-mint/10 px-4 py-3 text-sm text-slate-200">
+                    <strong className="text-mint">Production Impact:</strong>{' '}
+                    {project.impact}
+                  </div>
+                  <ul className="flex list-disc flex-col gap-2 pl-5 text-sm leading-relaxed text-slate-400">
+                    {project.bullets.map((b) => (
+                      <li key={b}>{b}</li>
+                    ))}
+                  </ul>
                 </div>
-                <h3 className="mb-3 font-display text-2xl font-bold text-slate-50">
-                  {project.title}
-                </h3>
-                <div className="mb-3.5 rounded-xl border border-mint/25 bg-mint/10 px-4 py-3 text-sm text-slate-200">
-                  <strong className="text-mint">Production Impact:</strong>{' '}
-                  {project.impact}
-                </div>
-                <ul className="flex list-disc flex-col gap-2 pl-5 text-sm leading-relaxed text-slate-400">
-                  {project.bullets.map((b) => (
-                    <li key={b}>{b}</li>
+                <div className="flex flex-wrap gap-2 pt-2">
+                  {project.stack.map((tech) => (
+                    <span
+                      key={tech}
+                      className="rounded-full border border-white/10 bg-white/5 px-2.5 py-1 font-mono text-xs text-slate-300"
+                    >
+                      {tech}
+                    </span>
                   ))}
-                </ul>
-              </div>
-              <div className="flex flex-wrap gap-2 pt-2">
-                {project.stack.map((tech) => (
-                  <span
-                    key={tech}
-                    className="rounded-full border border-white/10 bg-white/5 px-2.5 py-1 font-mono text-xs text-slate-300"
-                  >
-                    {tech}
-                  </span>
-                ))}
-              </div>
-            </article>
-          );
-        })}
+                </div>
+              </article>
+            );
+          })}
+        </div>
       </div>
 
       {!isGridMode && (
@@ -205,7 +305,7 @@ export default function ProjectsShowcase() {
             ))}
           </div>
           <span className="font-mono text-[11px] text-slate-500">
-            Swipe or drag left / right to browse projects
+            Swipe, drag, or use 2-finger trackpad scroll left / right
           </span>
         </div>
       )}
