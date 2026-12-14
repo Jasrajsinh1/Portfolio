@@ -159,6 +159,19 @@ export const PROJECTS: ProjectEntry[] = [
     ],
     stack: ['Next.js 14', 'React', 'Django REST Framework', 'PostgreSQL', 'JWT'],
   },
+  {
+    id: '3d-developer-portfolio',
+    domain: 'INTERACTIVE 3D WEB & SHADERS · PERSONAL',
+    title: 'Interactive 3D Developer Portfolio',
+    impact:
+      'Real-time 60 FPS WebGL 3D mascot with custom GLSL hand-wave & beckon shader, scroll-driven timeline, and 100% static Next.js build',
+    bullets: [
+      'Built an interactive 3D hero scene in Next.js 14 and React Three Fiber featuring a Tripo3D character grounded on a glowing neon pedestal with 360° OrbitControls.',
+      'Authored a custom GLSL vertex shader (onBeforeCompile) driving rigid multi-axis hand animations (side-to-side Hi wave reverting smoothly from a Y–Z Follow-Me beckon on scroll).',
+      'Implemented a scroll-synchronized career timeline, bidirectional swipeable project showcase, and CI/CD linting & build pipeline.',
+    ],
+    stack: ['Next.js 14', 'React Three Fiber', 'Three.js', 'GLSL', 'TypeScript', 'Tailwind CSS'],
+  },
 ];
 
 export const SKILL_GROUPS: SkillGroup[] = [

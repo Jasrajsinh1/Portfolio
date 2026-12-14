@@ -8,7 +8,6 @@ import HeroMascot3D from '@/components/HeroMascot3D';
 import Navbar from '@/components/Navbar';
 import ProjectsShowcase from '@/components/ProjectsShowcase';
 import TechStack from '@/components/TechStack';
-import { PROFILE } from '@/data/resume';
 
 export default function HomePage() {
   const [scrollProgress, setScrollProgress] = useState(0);
@@ -44,11 +43,6 @@ export default function HomePage() {
       <ProjectsShowcase />
       <TechStack />
       <ContactSection />
-      <footer className="relative z-[3] border-t border-white/10 px-6 pb-12 pt-7 text-center text-sm text-slate-400">
-        Designed &amp; Built for{' '}
-        <span className="font-semibold text-mint">{PROFILE.name}</span> ·{' '}
-        Software Development Engineer
-      </footer>
     </main>
   );
 }
