@@ -59,7 +59,7 @@ export const CAREER_TIMELINE: CareerEntry[] = [
     ],
   },
   {
-    badge: 'INTERNSHIP',
+    badge: 'SUMMER INTERNSHIP',
     role: 'Software Development Intern',
     organization: 'Adri IT Solutions · Vadodara, Gujarat',
     period: 'APR – MAY 2023',
@@ -238,7 +238,7 @@ export const SKILL_GROUPS: SkillGroup[] = [
       'CI/CD Pipelines',
       'AWS',
       'GCP',
-      'Jest (87% cov)',
+      'Jest',
       'Mocha / Chai',
       'Sentry',
       'Postman',
@@ -246,15 +246,23 @@ export const SKILL_GROUPS: SkillGroup[] = [
     ],
   },
   {
-    title: 'Frontend & Beyond Code',
+    title: 'Frontend & Additional Skills',
     items: [
       'React',
       'Next.js 14',
       'HTML5',
       'CSS3',
-      'English / Hindi / Gujarati',
+      'English',
+      'Hindi',
+      'Gujarati',
       'German (Beginner)',
-      'Football · Swimming · Reading · Travelling',
     ],
   },
+];
+
+export const INTERESTS: { label: string; icon: string; subtitle: string }[] = [
+  { label: 'Football', icon: '⚽', subtitle: 'Teamwork & strategy on the pitch' },
+  { label: 'Swimming', icon: '🏊', subtitle: 'Endurance, focus & reset' },
+  { label: 'Reading', icon: '📚', subtitle: 'Engineering, tech & continuous learning' },
+  { label: 'Travelling', icon: '✈️', subtitle: 'Exploring new places & cultures' },
 ];

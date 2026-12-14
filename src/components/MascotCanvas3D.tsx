@@ -73,14 +73,16 @@ function RiggedGLBMascot({
   const activeClipRef = useRef<string>('');
   const waveXYUniformRef = useRef<{ value: number }>({ value: 0 });
   const beckonYZUniformRef = useRef<{ value: number }>({ value: 0 });
+  const walkStrideUniformRef = useRef<{ value: number }>({ value: 0 });
   const beckonMixRef = useRef<number>(0);
   const hasAnimations = names.length > 0;
 
-  // Clone scene & inject GPU dual-axis hand shader + cleaned PBR materials before first WebGL frame
+  // Clone scene & inject GPU dual-axis hand + human walk stride shader before first WebGL frame
   const clonedScene = useMemo(() => {
     const cloned = scene.clone(true);
     const waveXYUniform = waveXYUniformRef.current;
     const beckonYZUniform = beckonYZUniformRef.current;
+    const walkStrideUniform = walkStrideUniformRef.current;
 
     cloned.traverse((obj) => {
       if ((obj as THREE.Mesh).isMesh) {
@@ -107,12 +109,13 @@ function RiggedGLBMascot({
               if (std.normalScale) {
                 std.normalScale.set(0.42, 0.42);
               }
-              std.customProgramCacheKey = () => 'tripo-hand-wave-v2';
+              std.customProgramCacheKey = () => 'tripo-hand-wave-walk-v3';
               std.onBeforeCompile = (shader) => {
                 shader.uniforms.uWaveXY = waveXYUniform;
                 shader.uniforms.uBeckonYZ = beckonYZUniform;
+                shader.uniforms.uWalkStride = walkStrideUniform;
                 shader.vertexShader =
-                  `uniform float uWaveXY;\nuniform float uBeckonYZ;\n` +
+                  `uniform float uWaveXY;\nuniform float uBeckonYZ;\nuniform float uWalkStride;\n` +
                   shader.vertexShader;
 
                 shader.vertexShader = shader.vertexShader.replace(
@@ -134,6 +137,16 @@ function RiggedGLBMascot({
                     objectNormal.yz = vec2(
                       objectNormal.y * cNyz - objectNormal.z * sNyz,
                       objectNormal.y * sNyz + objectNormal.z * cNyz
+                    );
+                  }
+                  float hipWeightN = 1.0 - smoothstep(0.28, 0.42, position.y);
+                  if (hipWeightN > 0.001 && abs(uWalkStride) > 0.0005) {
+                    float legSideN = mix(-1.0, 1.0, smoothstep(0.018, 0.044, position.x));
+                    float aLegN = uWalkStride * hipWeightN * legSideN;
+                    float cLegN = cos(aLegN), sLegN = sin(aLegN);
+                    objectNormal.yz = vec2(
+                      objectNormal.y * cLegN - objectNormal.z * sLegN,
+                      objectNormal.y * sLegN + objectNormal.z * cLegN
                     );
                   }`
                 );
@@ -166,6 +179,21 @@ function RiggedGLBMascot({
                     );
 
                     transformed = pivot + rel;
+                  }
+
+                  // 3. Alternating human leg stride around hip pivot (y=0.42, leg gap around x=0.031)
+                  float hipWeight = 1.0 - smoothstep(0.28, 0.42, position.y);
+                  if (hipWeight > 0.001 && abs(uWalkStride) > 0.0005) {
+                    float legSide = mix(-1.0, 1.0, smoothstep(0.018, 0.044, position.x));
+                    float aLeg = uWalkStride * hipWeight * legSide;
+                    float cLeg = cos(aLeg), sLeg = sin(aLeg);
+                    vec3 hipPivot = vec3(transformed.x, 0.42, 0.0);
+                    vec3 legRel = transformed - hipPivot;
+                    legRel.yz = vec2(
+                      legRel.y * cLeg - legRel.z * sLeg,
+                      legRel.y * sLeg + legRel.z * cLeg
+                    );
+                    transformed = hipPivot + legRel;
                   }`
                 );
               };
@@ -236,7 +264,9 @@ function RiggedGLBMascot({
     const turnT = THREE.MathUtils.smoothstep(scrollProgress, 0.12, 0.48);
     const fadeT = THREE.MathUtils.smoothstep(scrollProgress, 0.56, 0.92);
 
-    // Switch between Hi wave (XY) at top and Follow-Me back-and-forth beckon (YZ) when "Follow me!" box shows (scrollProgress >= 0.16)
+    // Switch between Hi wave (XY) at top and Follow-Me hand beckon (YZ) + natural human walk stride + left-right tilt when "Follow me!" shows
+    let mixVal = 0;
+    const walkPhase = t * 6.0;
     if (!hasAnimations) {
       const targetBeckon = scrollProgress >= 0.16 ? 1 : 0;
       beckonMixRef.current = THREE.MathUtils.lerp(
@@ -244,25 +274,25 @@ function RiggedGLBMascot({
         targetBeckon,
         0.14
       );
-      const mixVal = beckonMixRef.current;
+      mixVal = beckonMixRef.current;
       waveXYUniformRef.current.value = Math.sin(t * 5.6) * 0.34 * (1 - mixVal);
       beckonYZUniformRef.current.value = (Math.sin(t * 6.2) * 0.46 - 0.18) * mixVal;
+      walkStrideUniformRef.current.value = Math.sin(walkPhase) * 0.25 * mixVal;
     }
 
-    // Gentle life-like idle motion & pointer tracking when no skeletal clips exist
-    const idleTilt = !hasAnimations ? Math.sin(t * 2.1) * 0.035 + pointer.x * 0.12 : 0;
-    const stepBob =
-      !hasAnimations && scrollProgress > 0.16
-        ? Math.abs(Math.sin(t * 7.0)) * 0.055 * Math.min(1, (scrollProgress - 0.16) * 3)
-        : Math.sin(t * 2.2) * 0.015;
-    const walkSway =
-      !hasAnimations && scrollProgress > 0.2
-        ? Math.sin(t * 7.0) * 0.045
-        : 0;
+    // Gentle idle tilt at top; subtle human left-right walking tilt + step bounce during Follow Me
+    const idleTilt = !hasAnimations
+      ? (Math.sin(t * 2.1) * 0.03 + pointer.x * 0.12) * (1 - mixVal)
+      : 0;
+    const stepBob = !hasAnimations
+      ? Math.abs(Math.sin(walkPhase)) * 0.032 * mixVal +
+        Math.sin(t * 2.2) * 0.012 * (1 - mixVal)
+      : 0;
+    const walkTiltLR = !hasAnimations ? Math.sin(walkPhase) * 0.055 * mixVal : 0;
 
     groupRef.current.rotation.y = turnT * Math.PI + idleTilt;
-    groupRef.current.rotation.z = walkSway;
-    groupRef.current.rotation.x = !hasAnimations ? fadeT * 0.08 : 0;
+    groupRef.current.rotation.z = walkTiltLR;
+    groupRef.current.rotation.x = 0;
 
     groupRef.current.position.x = centerX;
     groupRef.current.position.z = centerZ - fadeT * 1.35;

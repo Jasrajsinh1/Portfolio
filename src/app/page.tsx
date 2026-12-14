@@ -5,6 +5,7 @@ import AmbientCursor from '@/components/AmbientCursor';
 import CareerTimeline from '@/components/CareerTimeline';
 import ContactSection from '@/components/ContactSection';
 import HeroMascot3D from '@/components/HeroMascot3D';
+import InterestsSection from '@/components/InterestsSection';
 import Navbar from '@/components/Navbar';
 import ProjectsShowcase from '@/components/ProjectsShowcase';
 import TechStack from '@/components/TechStack';
@@ -42,6 +43,7 @@ export default function HomePage() {
       <CareerTimeline visible={scrollProgress > 0.62} />
       <ProjectsShowcase />
       <TechStack />
+      <InterestsSection />
       <ContactSection />
     </main>
   );
